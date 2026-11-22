@@ -1460,6 +1460,16 @@ public final class DeviceSession {
         await refreshSkiffProjects()
         return rc
     }
+    /// The FM-1 can empty a slot for the app (Skiff-Lupe's screen link v8). Without it, DELETE is the FM-1's own
+    /// (SAVE › PROJECT, KNOB 4 down to DELETE, OCT+).
+    public var canDeleteSkiffProject: Bool { screenLinked && (screenLinkVersion ?? 0) >= 8 }
+    /// DELETE slot 0…3 (emptied; the music stays, then on no slot if it was this one's). rc 0: done, 1: an empty slot,
+    /// 2: failed or not offered by this firmware.
+    public func deleteSkiffProject(slot: Int) async -> Int {
+        guard canDeleteSkiffProject, let k = driver as? SkiffDriver, let rc = try? await k.projectDelete(slot: slot) else { return 2 }
+        await refreshSkiffProjects()
+        return rc
+    }
     /// The music on the FM-1 as a project for the iPad (Skiff: it stops the transport, as a save on the FM-1 does).
     public func readSkiffProject() async throws -> SkiffProjectData {
         guard let k = driver as? SkiffDriver, let info else { throw ProjectError.notConnected }

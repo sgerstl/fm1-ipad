@@ -342,10 +342,15 @@ private fun StepsKey(ed: EditorState, track: Color, core: LupeCore) {
         add(HoldItem("One fewer step", tile = true, short = "One fewer", tileSub = if (n <= 1) "The least is 1" else "${n - 1} steps", enabled = n > 1) { core.send(SetPatternSteps(n - 1)) })
         add(HoldItem("One more step", tile = true, short = "One more", tileSub = if (n >= max) "The most is $max" else "${n + 1} steps", enabled = n < max) { core.send(SetPatternSteps(n + 1)) })
         for (v in listOf(4, 8, 12, 16, 24, 32, 48, 64)) if (v <= max) add(HoldItem("$v steps", short = "$v", checked = v == n, pill = true, group = "Length") { core.send(SetPatternSteps(v)) })
+        // every note in the pattern, the pad and its length kept (Scott, 2026-11-22: "clear the steps from a pattern while in the edit screen"):
+        // the pad drag's Clear steps, so no confirm and the app strip's Undo brings them back
+        add(HoldItem("Clear steps", sub = "All the notes in ${ed.entry} ${"%02d".format(ed.pattern)}. Undo brings them back.", enabled = ed.steps.any { it.on }, group = "Remove") {
+            core.send(com.scottgerstl.lupe.core.ClearSteps(ed.track, (ed.entry.firstOrNull() ?: 'A') - 'A'))
+        })
     }
     Box(Modifier.onGloballyPositioned { coords = it }) {
         Key({ coords?.takeIf { it.isAttached }?.let { c -> menu?.open(c.localToWindow(Offset(c.size.width / 2f, c.size.height / 2f)), track, items()) } },
-            "Pattern length: $n steps", width = 112.dp, height = 40.dp, minTarget = 44.dp, state = "Opens the choices: one more, one fewer, 4 to 64") { fg ->
+            "Pattern length: $n steps", width = 112.dp, height = 40.dp, minTarget = 44.dp, state = "Opens the choices: one more, one fewer, 4 to 64, clear steps") { fg ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { KeyLabel("$n steps", fg, style = LupeType.key.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)); Chevron(fg) }
         }
     }

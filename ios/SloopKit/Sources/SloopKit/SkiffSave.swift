@@ -74,4 +74,11 @@ extension SkiffDriver {
                                   timeout: .milliseconds(3000), retries: 0)
         return Int(b.count > 1 ? b[1] : 2)
     }
+    /// PROJ_NAME DELETE (Skiff-Lupe's screen link v8, op 3; `hasProjectDelete`): slot 0…3 emptied, as SAVE › PROJECT's
+    /// DELETE on the FM-1. The music playing stays (on no slot if it was this one's); patterns only it used stay in the
+    /// pool, unused. Stops the transport first. Returns rc (0 done, 1 refused: an empty slot, 2 failed).
+    public func projectDelete(slot: Int) async throws -> Int {
+        let b = try await request(77, [3, UInt8(slot)], match: 1, "PROJ_NAME DELETE", timeout: .milliseconds(5000), retries: 0)
+        return Int(b.count > 1 ? b[1] : 2)
+    }
 }

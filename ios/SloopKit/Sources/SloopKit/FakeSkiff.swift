@@ -1176,6 +1176,15 @@ public final class FakeSkiff: SysExTransport, @unchecked Sendable {
             guard projectSlots[Int(a[1])] != nil else { return projectReply(2, 1) }
             projectSlots[Int(a[1])] = String(decoding: a[2...].prefix { $0 != 0 }, as: UTF8.self).uppercased()
             return projectReply(2, 0)
+        case (77, 2) where a[0] == 3 && a[1] < 4 && screenLink && screenLinkVersion >= 8:
+            // DELETE (Skiff-Lupe's screen link v8, project.c project_erase): the slot emptied, the music kept (on no
+            // slot if it was this one's); an empty slot refused
+            let k = Int(a[1])
+            guard projectSlots[k] != nil else { return projectReply(3, 1) }
+            setPlaying(false)
+            projectSlots[k] = nil
+            if musicSlot == k { musicSlot = nil; musicChanged = true }
+            return projectReply(3, 0)
         case (78, 2) where a[0] == 1 || a[0] == 2:
             // CLEAR one nothing uses, or EMPTY one (its steps; it stays): stopped only
             let p = Int(a[1])

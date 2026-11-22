@@ -128,6 +128,8 @@ public struct ProjectsArea: Codable, Equatable, Sendable {
     public var busy: Bool
     /// Changed since a phone project was last read or written (PhoneProjects.swift); nil: none was, this run.
     public var phoneEdited: Bool? = nil
+    /// The FM-1 empties a slot for the app ("deleteSlot": Skiff-Lupe's screen link v8); false: only on the FM-1 itself.
+    public var canDelete: Bool = false
 }
 
 // MARK: intents

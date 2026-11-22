@@ -89,6 +89,8 @@ data class ProjectsUi(
     val slots: List<ProjectSlotUi>,
     /** The playing project's changes since its last save, in words ("Night Drive's changes since 22:40"), or null when there are none. */
     val changes: String? = null,
+    /** The FM-1 empties a slot for Lupe (Skiff-Lupe v8): Delete and Move to this phone. False: Delete says how to on the FM-1. */
+    val canDelete: Boolean = false,
 )
 
 class ProjectActions(
@@ -117,6 +119,12 @@ private sealed interface Pending {
     data object NamePhone : Pending
     /** Copy an FM-1 slot to the phone: what happens to the playing music is said first. */
     data class Copy(val slot: ProjectSlotUi, val armedAt: Long) : Pending
+    /** Move an FM-1 slot to the phone: copied, then emptied (Skiff-Lupe v8). */
+    data class Move(val slot: ProjectSlotUi, val armedAt: Long) : Pending
+    /** Delete an FM-1 slot (Skiff-Lupe v8): it can't be undone, so asked in place, with Move instead. */
+    data class DeleteSlot(val slot: ProjectSlotUi, val armedAt: Long) : Pending
+    /** Delete on a firmware that can't do it for Lupe: where to do it on the FM-1. */
+    data class DeleteHowTo(val slot: ProjectSlotUi) : Pending
     /** Open a phone project over unsaved work (a safety copy is kept). */
     data class Open(val file: PhoneProject, val armedAt: Long) : Pending
     data class Delete(val file: PhoneProject, val armedAt: Long) : Pending
@@ -183,6 +191,19 @@ fun ProjectsSheet(screen: ProjectsScreen) {
                     LupeCrossfade((pending as? Pending.Copy)?.takeIf { it.slot.index == slot.index }, Modifier.fillMaxWidth()) { p ->
                         if (p != null) ConfirmInPlace(copyWords(p.slot, playing), p.armedAt, { phone.copyToPhone(p.slot.index - 1); pending = null }, { pending = null })
                     }
+                    LupeCrossfade((pending as? Pending.Move)?.takeIf { it.slot.index == slot.index }, Modifier.fillMaxWidth()) { p ->
+                        if (p != null) ConfirmInPlace(moveWords(p.slot), p.armedAt, { phone.moveToPhone(p.slot.index - 1); pending = null }, { pending = null })
+                    }
+                    // Delete can't be undone: the words say so, and Move is offered beside Cancel
+                    LupeCrossfade((pending as? Pending.DeleteSlot)?.takeIf { it.slot.index == slot.index }, Modifier.fillMaxWidth()) { p ->
+                        if (p != null) ConfirmInPlace(deleteWords(p.slot), p.armedAt, { phone.deleteSlot(p.slot.index - 1); pending = null }, { pending = null }) {
+                            Key({ pending = Pending.Move(p.slot, System.currentTimeMillis()) }, "Move ${p.slot.name} to this phone instead",
+                                Modifier.weight(1f), height = 44.dp, fill = true, enabled = idle) { fg -> KeyLabel("Move instead", fg) }
+                        }
+                    }
+                    LupeCrossfade((pending as? Pending.DeleteHowTo)?.takeIf { it.slot.index == slot.index }, Modifier.fillMaxWidth()) { p ->
+                        if (p != null) HowTo(deleteHowToWords(p.slot)) { pending = null }
+                    }
                 }
             }
         }
@@ -230,6 +251,11 @@ internal fun copyNeedsAsking(slotIndex0: Int, p: PlayingNow): Boolean = !(p.sour
 /** Copy to phone's question (2026-11-18: the steps Lupe takes are no longer spelled out; the music still comes back as before). */
 @Suppress("UNUSED_PARAMETER")
 internal fun copyWords(slot: ProjectSlotUi, p: PlayingNow): String = "Copy P${slot.index} ${slot.name} to this phone? The FM-1 stops."
+internal fun moveWords(slot: ProjectSlotUi): String = "Move P${slot.index} ${slot.name} to this phone? Lupe copies it here, then empties P${slot.index}. The FM-1 stops."
+internal fun deleteWords(slot: ProjectSlotUi): String =
+    "Delete P${slot.index} ${slot.name} from the FM-1? This can't be undone. Patterns only it used stay until you clear unused patterns."
+internal fun deleteHowToWords(slot: ProjectSlotUi): String =
+    "This FM-1's firmware can't delete a slot for Lupe. Delete P${slot.index} on the FM-1, under SAVE › PROJECT, or update to the newest Skiff-Lupe."
 
 @Composable
 private fun SectionHead(title: String) =
@@ -293,6 +319,15 @@ private fun Progress(v: Float) {
 }
 
 /** A confirm in place: a red-outlined button naming what happens, live after 0.4 s; then [extra] keys and Cancel. */
+/** Words in place with one key to put them away: not a confirm (nothing happens), so no red outline. */
+@Composable
+private fun HowTo(words: String, close: () -> Unit) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Tok.control).padding(14.dp)) { BasicText(words, style = LupeType.body.copy(fontSize = 14.sp)) }
+        Key(close, "Close", Modifier.fillMaxWidth(), height = 44.dp, fill = true) { fg -> KeyLabel("OK", fg) }
+    }
+}
+
 @Composable
 private fun ConfirmInPlace(words: String, armedAt: Long, confirm: () -> Unit, cancel: () -> Unit, extra: (@Composable RowScope.() -> Unit)? = null) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -362,8 +397,14 @@ private fun SlotRow(
                         menu = false
                         if (copyNeedsAsking(slot.index - 1, playing)) setPending(Pending.Copy(slot, System.currentTimeMillis())) else copyNow()
                     }, enabled = idle)
+                    // copied, then emptied (Skiff-Lupe v8): on older firmware Copy and the FM-1's own DELETE do it
+                    if (ui.canDelete) MenuRow("Move to this phone…", { menu = false; setPending(Pending.Move(slot, System.currentTimeMillis())) }, enabled = idle, sub = "Copies it, then empties P${slot.index}")
                     // the playing project into this (used) slot: replaces what it holds, so it asks
                     if (!slot.current) MenuRow("Save the playing music here…", { menu = false; setPending(Pending.SaveAs(slot, System.currentTimeMillis())) }, enabled = idle, sub = "Replaces ${slot.name}")
+                    MenuRow("Delete…", {
+                        menu = false
+                        setPending(if (ui.canDelete) Pending.DeleteSlot(slot, System.currentTimeMillis()) else Pending.DeleteHowTo(slot))
+                    }, enabled = idle || !ui.canDelete)
                 }
             }
         }
@@ -466,6 +507,7 @@ private fun NameField(initial: String, label: String, max: Int, doneText: String
 private fun ProjectsState.toUi(): ProjectsUi = ProjectsUi(
     slots = slots.map { ProjectSlotUi(it.slot + 1, it.name, if (it.used) "kept on the FM-1" else "", it.current, !it.used) },
     changes = if (changed) "${name.ifEmpty { "This project" }}'s changes since its last save" else null,
+    canDelete = canDelete,
 )
 
 /** The Projects sheet's state from the core, and what it does about a touch (slots are 0-based in the core, 1-based on the sheet). */

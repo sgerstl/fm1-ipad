@@ -183,8 +183,8 @@ public func setDemo(_ env: UnsafeMutablePointer<JNIEnv?>, _ cls: jclass?, _ on: 
         SkiffFixture.directory = URL(fileURLWithPath: String(cString: c))
         env.pointee!.pointee.ReleaseStringUTFChars(env, fixtures, c)
     }
-    if demoCore { LaunchArgs.extra = ["-demo", "-demo-fw", "2.5.1", "-demo-meter", "-demo-link-version", "6"] }
-    debug("demo core: \(demoCore ? "FakeSkiff 2.5.1, screen link 6" : "off")")
+    if demoCore { LaunchArgs.extra = ["-demo", "-demo-fw", "2.5.1", "-demo-meter", "-demo-link-version", "8"] }   // (8: DELETE)
+    debug("demo core: \(demoCore ? "FakeSkiff 2.5.1, screen link 8" : "off")")
     #endif
 }
 

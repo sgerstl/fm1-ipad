@@ -4,8 +4,9 @@ import Testing
 
 /// Skiff's SAVE pages through FakeSkiff: USER's slots, the pool's one-pattern housekeeping, PROJECT's slots.
 @Suite(.serialized) @MainActor struct SkiffSaveTests {
-    private func connect() async throws -> (DeviceSession, FakeSkiff, Task<Void, Never>) {
+    private func connect(link: Int? = nil) async throws -> (DeviceSession, FakeSkiff, Task<Void, Never>) {
         let fake = FakeSkiff(try SkiffFixture.load())
+        if let link { fake.screenLink = true; fake.screenLinkVersion = link }
         var once = false
         let s = DeviceSession(transport: { if once { return nil }; once = true; return fake })
         s.resyncInterval = .seconds(60)
@@ -46,6 +47,28 @@ import Testing
         #expect(fake.projectSlots[2] == "NIGHT SET" && s.skiffProjects?.slots[2].used == true && s.skiffProjects?.musicSlot == 2)
         #expect(await s.loadSkiffProject(slot: 0) && fake.projectLoads == 1 && s.skiffProjects?.musicSlot == 0)
         #expect(await s.loadSkiffProject(slot: 3) == false)                               // empty
+        run.cancel()
+    }
+
+    /// Skiff-Lupe's screen link v8: PROJ_NAME DELETE empties a slot, the music staying (on no slot if it was this one's).
+    /// Older firmware isn't asked at all.
+    @Test func aProjectSlotDeletedOnlyWhereTheFirmwareCan() async throws {
+        do {
+            let (s, fake, run) = try await connect(link: 6)
+            await s.refreshSkiffProjects()
+            #expect(!s.canDeleteSkiffProject)
+            #expect(await s.deleteSkiffProject(slot: 0) == 2 && fake.projectSlots[0] == "SONG ONE")   // not sent
+            run.cancel()
+        }
+        let (s, fake, run) = try await connect(link: 8)
+        await s.refreshSkiffProjects()
+        #expect(s.canDeleteSkiffProject)
+        #expect(await s.saveSkiffProject(slot: 2, name: "night set") == 0)                // the music now P3's
+        #expect(await s.deleteSkiffProject(slot: 0) == 0)
+        #expect(fake.projectSlots[0] == nil && s.skiffProjects?.slots[0].used == false && s.skiffProjects?.musicSlot == 2)
+        #expect(await s.deleteSkiffProject(slot: 2) == 0)
+        #expect(s.skiffProjects?.slots[2].used == false && s.skiffProjects?.musicSlot == nil)
+        #expect(await s.deleteSkiffProject(slot: 2) == 1)                                 // empty: refused
         run.cancel()
     }
 }

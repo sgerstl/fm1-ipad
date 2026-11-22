@@ -108,6 +108,18 @@ extension PhoneCore {
                 if rc == 0 { self.publishTransfer(TransferArea(id: w.id, phase: "done")) }
                 else { fail("refused", "the FM-1 refused the save (code \(rc))") }
             }
+        case "deleteSlot":
+            // (Skiff-Lupe's screen link v8) the slot emptied on the FM-1; the music playing stays
+            guard let slot = w.slot, s.skiffProjects?.slots[safe: slot]?.used == true else {
+                finish(); fail("empty", "that project slot is empty"); return true
+            }
+            guard s.canDeleteSkiffProject else { finish(); fail("unsupported", "this firmware can't delete a slot for the app"); return true }
+            Task {
+                let rc = await s.deleteSkiffProject(slot: slot)
+                finish()
+                if rc == 0 { self.publishTransfer(TransferArea(id: w.id, phase: "done")) }
+                else { fail(rc == 1 ? "empty" : "refused", "the FM-1 refused the delete (code \(rc))") }
+            }
         default:
             finish(); fail("refused", "no transfer called \(w.op)")
         }

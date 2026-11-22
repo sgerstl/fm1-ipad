@@ -99,12 +99,32 @@ class ProjectsController(
      * FM-1 slot [slot] (0…3) copied into a phone project named after it. The playing music is kept first (to its home when it changed, or as a
      * safety copy when it has none: the same rule as opening), the slot is loaded and read, and then what was playing goes back.
      */
-    fun copyToPhone(slot: Int) {
+    fun copyToPhone(slot: Int) = copyToPhone(slot, thenDelete = false)
+
+    /**
+     * Move: [copyToPhone], then (only once the copy is saved on the phone) slot [slot] emptied on the FM-1 (Scott, 2026-11-22: "clear one of the
+     * projects from the fm1 and offload it to the phone"). Needs [ProjectsState.canDelete].
+     */
+    fun moveToPhone(slot: Int) = copyToPhone(slot, thenDelete = true)
+
+    /** FM-1 slot [slot] (0…3) emptied (Skiff-Lupe v8). The music playing stays; patterns only the slot used stay in the pool, unused. */
+    fun deleteSlot(slot: Int) {
+        val st = core.projects.value
+        val tag = "P${slot + 1}"
+        val name = st.slots.firstOrNull { it.slot == slot }?.name.orEmpty()
+        job("Deleting $tag…") {
+            val e = run(ProjectTransfer(TransferDefaults.nextId(), "deleteSlot", slot = slot))
+            if (e.ok) confirm(if (name.isEmpty()) "Deleted $tag from the FM-1." else "Deleted $tag $name from the FM-1.")
+            else refuse(transferWords(e, "delete $tag"))
+        }
+    }
+
+    private fun copyToPhone(slot: Int, thenDelete: Boolean) {
         val st = core.projects.value
         val slotName = st.slots.firstOrNull { it.slot == slot }?.name.orEmpty().ifEmpty { "P${slot + 1}" }
         val p = playing(st)
         val tag = "P${slot + 1}"
-        job("Copying $tag to this phone…") {
+        job("${if (thenDelete) "Moving" else "Copying"} $tag to this phone…") {
             // 1. what's playing, kept, and how to put it back
             var restore: (suspend () -> TransferEvent)? = null
             var keptWhere = ""
@@ -165,7 +185,14 @@ class ProjectsController(
                 saved == null -> refuse("Couldn't copy $tag, and ${p.name} didn't go back on the FM-1. $tag is playing now; ${p.name} is kept $keptWhere.")
                 back?.ok == false -> refuse("Copied $tag to this phone as ${saved.name}, but ${p.name} didn't go back on the FM-1. " +
                     "$tag is playing now; ${p.name} is kept $keptWhere${if (back.error == "poolFull") " (not enough free pattern numbers)" else ""}.")
-                else -> confirm("Copied $tag to this phone as ${saved.name}.")
+                !thenDelete -> confirm("Copied $tag to this phone as ${saved.name}.")
+                else -> {
+                    // 5. (Move) the copy is safe on the phone: the slot emptied
+                    step("Emptying $tag…")
+                    val d = run(ProjectTransfer(TransferDefaults.nextId(), "deleteSlot", slot = slot))
+                    if (d.ok) confirm("Moved $tag to this phone as ${saved.name}. $tag is empty now.")
+                    else refuse("Copied $tag to this phone as ${saved.name}, but ${transferWords(d, "empty $tag").replaceFirstChar { it.lowercase() }}")
+                }
             }
         }
     }
