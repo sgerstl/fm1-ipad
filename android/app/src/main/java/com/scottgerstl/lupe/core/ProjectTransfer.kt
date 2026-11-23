@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * One request. [op]: "read" (the music with its patterns: stops the FM-1; allowed while read-only), "write" ([skiff] onto the FM-1 as the music,
- * named [name]), "loadSlot" / "saveSlot" ([slot] 0…3; a save under [name]), "deleteSlot" ([slot] emptied: only when
+ * named [name]), "new" (a blank project, as the FM-1's NEW, written as the music; no slot changes), "loadSlot" / "saveSlot" ([slot] 0…3; a save under [name]), "deleteSlot" ([slot] emptied: only when
  * [ProjectsState.canDelete]; the music playing stays).
  */
 @Serializable @SerialName("projectTransfer")

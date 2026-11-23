@@ -130,6 +130,7 @@ class FakeLupeCore(
                     _transfers.emit(TransferEvent(t.id, "done", fingerprint = "fake"))
                 }
                 "loadSlot" -> { _projects.update { FakeP5.projects(it, ProjectLoad(t.slot ?: 0, confirmed = true)) }; _transfers.emit(TransferEvent(t.id, "done")) }
+                "new" -> { _projects.update { p -> p.copy(name = "", changed = false, slots = p.slots.map { it.copy(current = false) }, phoneEdited = false) }; _transfers.emit(TransferEvent(t.id, "done")) }
                 "deleteSlot" -> { _projects.update { p -> p.copy(slots = p.slots.map { if (it.slot == t.slot) it.copy(used = false, name = "", current = false) else it }) }; _transfers.emit(TransferEvent(t.id, "done")) }
                 "saveSlot" -> { _projects.update { FakeP5.projects(it, ProjectSaveAs(t.slot ?: 0, t.name ?: it.name, confirmed = true)) }; _transfers.emit(TransferEvent(t.id, "done")) }
                 else -> _transfers.emit(TransferEvent(t.id, "failed", error = "refused"))

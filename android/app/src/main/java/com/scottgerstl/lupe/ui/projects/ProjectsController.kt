@@ -99,6 +99,23 @@ class ProjectsController(
      * FM-1 slot [slot] (0…3) copied into a phone project named after it. The playing music is kept first (to its home when it changed, or as a
      * safety copy when it has none: the same rule as opening), the slot is loaded and read, and then what was playing goes back.
      */
+    /**
+     * A fresh start (Scott, 2026-11-23): a blank project as the music, as the FM-1's SAVE › PROJECT NEW. Changes since the last save are kept
+     * as a safety copy first, as opening does; no slot changes, so the slot it came from stays as last saved.
+     */
+    fun newProject() = job("Starting a new project…", 0f) {
+        if (playing(core.projects.value).needsSaving) {
+            step("Keeping a safety copy…")
+            read()?.let { e -> io { store.keepSafetyCopy("Before a new project", e.skiff!!, e.fingerprint.orEmpty()) } }
+                ?: return@job fail("keep a safety copy before starting a new project")
+        }
+        step("Starting a new project…", 0f)
+        val e = run(ProjectTransfer(TransferDefaults.nextId(), "new"))
+        if (!e.ok) return@job refuse(transferWords(e, "start a new project"))
+        moveHome(null)
+        confirm("Started a new project. Save it to keep it.")
+    }
+
     fun copyToPhone(slot: Int) = copyToPhone(slot, thenDelete = false)
 
     /**

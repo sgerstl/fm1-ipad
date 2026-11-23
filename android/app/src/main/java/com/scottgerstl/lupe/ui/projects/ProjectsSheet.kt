@@ -63,6 +63,8 @@ import com.scottgerstl.lupe.core.ProjectSave
 import com.scottgerstl.lupe.core.ProjectSaveAs
 import com.scottgerstl.lupe.core.ProjectsState
 import com.scottgerstl.lupe.core.poolLine
+import com.scottgerstl.lupe.core.clearUnusedTitle
+import com.scottgerstl.lupe.core.clearUnusedWords
 import com.scottgerstl.lupe.ui.shell.Key
 import com.scottgerstl.lupe.ui.shell.KeyLabel
 import com.scottgerstl.lupe.ui.shell.LocalMessages
@@ -104,7 +106,13 @@ class ProjectActions(
 )
 
 /** Everything the sheet needs: the FM-1's slots and their actions, the phone's projects, what's playing, and the pool line. */
-class ProjectsScreen(val ui: ProjectsUi, val actions: ProjectActions, val phone: ProjectsController, val playing: PlayingNow, val pool: PoolLine?, val busyOnFm1: Boolean)
+class ProjectsScreen(
+    val ui: ProjectsUi, val actions: ProjectActions, val phone: ProjectsController, val playing: PlayingNow, val pool: PoolLine?, val busyOnFm1: Boolean,
+    /** The kept patterns nothing uses (numbers, 1…64): what Clear unused clears. */
+    val unused: List<Int> = emptyList(),
+    /** The FM-1's CLEAR UNUSED, confirmed (it can't be undone). */
+    val clearUnused: () -> Unit = {},
+)
 
 private sealed interface Pending {
     /** Load [slot] over the playing project's unsaved changes: confirmed in place. */
@@ -125,6 +133,10 @@ private sealed interface Pending {
     data class DeleteSlot(val slot: ProjectSlotUi, val armedAt: Long) : Pending
     /** Delete on a firmware that can't do it for Lupe: where to do it on the FM-1. */
     data class DeleteHowTo(val slot: ProjectSlotUi) : Pending
+    /** A new project over unsaved changes: they go to a safety copy, said first. */
+    data class NewProject(val armedAt: Long) : Pending
+    /** Clear every unused pattern: it can't be undone, so the numbers are named first. */
+    data class ClearUnused(val armedAt: Long) : Pending
     /** Open a phone project over unsaved work (a safety copy is kept). */
     data class Open(val file: PhoneProject, val armedAt: Long) : Pending
     data class Delete(val file: PhoneProject, val armedAt: Long) : Pending
@@ -166,7 +178,11 @@ fun ProjectsSheet(screen: ProjectsScreen) {
                 PlayingSource.Slot -> ui.slots.firstOrNull { it.index == (playing.slot ?: -1) + 1 }?.let { pending = Pending.Save(it, System.currentTimeMillis()) }
                 PlayingSource.New -> {}
             }
-        })
+        }, newProject = { phone.newProject() })
+        LupeCrossfade(pending as? Pending.NewProject, Modifier.fillMaxWidth()) { p ->
+            if (p != null) ConfirmInPlace("Start a new project? ${playing.name.ifEmpty { "This project" }}'s changes since its last save go to a safety copy on this phone. The FM-1 stops.",
+                p.armedAt, { phone.newProject(); pending = null }, { pending = null })
+        }
         LupeCrossfade(pending == Pending.NamePhone, Modifier.fillMaxWidth()) { naming ->
             if (naming) Box(Modifier.padding(top = 8.dp)) {
                 NameField(phone.nextName(), "Name for the project on this phone", 40, "Save", "Save on this phone", { pending = null }) {
@@ -178,6 +194,17 @@ fun ProjectsSheet(screen: ProjectsScreen) {
         SectionHead("On the FM-1")
         screen.pool?.let { p ->
             BasicText(p.text, Modifier.padding(bottom = 8.dp).semantics { contentDescription = p.spoken }, style = LupeType.small.copy(fontSize = 13.sp))
+        }
+        // the pool's own CLEAR UNUSED (what fills it: every fresh start leaves the old music's patterns kept); stopped only, the core says so
+        if (fm1 && screen.unused.isNotEmpty()) {
+            Key({ pending = Pending.ClearUnused(System.currentTimeMillis()) }, clearUnusedTitle(screen.unused).removeSuffix("…") + ": asks first",
+                Modifier.padding(bottom = 8.dp), height = 36.dp, minTarget = 48.dp, enabled = idle) { fg ->
+                KeyLabel(clearUnusedTitle(screen.unused), fg, style = LupeType.key.copy(fontSize = 13.sp))
+            }
+            LupeCrossfade(pending as? Pending.ClearUnused, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { p ->
+                if (p != null) ConfirmInPlace(clearUnusedWords(screen.unused).replace(" · can't be undone", ". This can't be undone."), p.armedAt,
+                    { screen.clearUnused(); pending = null }, { pending = null })
+            }
         }
         if (!fm1) BasicText("Plug in the FM-1 to see its four project slots.", Modifier.padding(bottom = 8.dp), style = LupeType.small.copy(fontSize = 13.sp))
         // the firmware's own rule (skiff-sim, 2026-11-17): a slot names pool patterns, it doesn't keep copies
@@ -263,7 +290,7 @@ private fun SectionHead(title: String) =
 
 /** What's playing: its name, where it came from and whether it changed; Save back to there, and Save to anywhere. Progress shows here too. */
 @Composable
-private fun PlayingRow(p: PlayingNow, busy: ProjectsBusy?, fm1: Boolean, idle: Boolean, ui: ProjectsUi, setPending: (Pending?) -> Unit, saveHome: () -> Unit) {
+private fun PlayingRow(p: PlayingNow, busy: ProjectsBusy?, fm1: Boolean, idle: Boolean, ui: ProjectsUi, setPending: (Pending?) -> Unit, saveHome: () -> Unit, newProject: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = 72.dp)
@@ -304,6 +331,11 @@ private fun PlayingRow(p: PlayingNow, busy: ProjectsBusy?, fm1: Boolean, idle: B
                     }, sub = if (s.empty) "Save here" else "Replaces it")
                 }
             }
+        }
+        // a fresh start (Scott, 2026-11-23): the FM-1's NEW; no slot changes, so it asks only over unsaved changes
+        Key({ if (p.needsSaving) setPending(Pending.NewProject(System.currentTimeMillis())) else newProject() },
+            "New project: a blank one as the music. No slot changes", width = 60.dp, height = 36.dp, minTarget = 48.dp, enabled = fm1 && idle) { fg ->
+            KeyLabel("New", fg, style = LupeType.key.copy(fontSize = 13.sp))
         }
     }
 }
@@ -531,5 +563,6 @@ fun rememberProjects(core: LupeCore): ProjectsScreen {
     val phone = remember(core) { ProjectsController(core, PhoneProjectStore(File(ctx.filesDir, "Projects")), scope, messages) }
     val playing = phone.playing(state)
     val pool = remember(patterns) { poolLine(patterns) }
-    return ProjectsScreen(ui, actions, phone, playing, pool, state.busy)
+    val unused = remember(patterns) { patterns.patterns.filter { it.unused }.map { it.number }.sorted() }
+    return ProjectsScreen(ui, actions, phone, playing, pool, state.busy, unused) { core.send(com.scottgerstl.lupe.core.ClearUnusedPatterns(confirmed = true)) }
 }

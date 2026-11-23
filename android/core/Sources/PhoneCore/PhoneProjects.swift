@@ -89,6 +89,25 @@ extension PhoneCore {
                     self.publishTransfer(TransferArea(id: w.id, phase: "done", fingerprint: p.fingerprint))
                 } catch { finish(); let f = Self.transferFailure(error); fail(f.0, f.1, needed: f.2, free: f.3) }
             }
+        case "new":
+            // a fresh start (Scott, 2026-11-23: "I just want a way to start fresh"): a new unit's music, as SAVE › PROJECT's
+            // NEW gives (each track's power-on sound, no patterns, no song, no name), written as the music. No slot changes;
+            // the old music's patterns stay in the pool (Clear unused frees them)
+            let blank = SkiffProjectData.blank(for: s.info.flatMap { SkiffFirmware(version: $0.version) })
+            Task {
+                do {
+                    if s.playing {
+                        s.setPlaying(false)
+                        for _ in 0..<40 where s.playing { try await Task.sleep(for: .milliseconds(50)) }
+                    }
+                    try await s.writeSkiffProject(blank, name: "") { v in
+                        self.publishTransfer(TransferArea(id: w.id, phase: "progress", progress: v))
+                    }
+                    self.phoneEdited = false
+                    finish()
+                    self.publishTransfer(TransferArea(id: w.id, phase: "done"))
+                } catch { finish(); let f = Self.transferFailure(error); fail(f.0, f.1, needed: f.2, free: f.3) }
+            }
         case "loadSlot":
             guard let slot = w.slot, s.skiffProjects?.slots[safe: slot]?.used == true else {
                 finish(); fail("empty", "that project slot is empty"); return true
