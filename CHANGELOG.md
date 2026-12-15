@@ -4,7 +4,10 @@ The Android and iPad/iPhone apps are released on their own schedules and needn't
 2026-11-18). `VERSION` holds the version of the next release; `tools/set-version.sh` sets it. Each app keeps its own
 build number.
 
-## iPad and iPhone (not released yet)
+## iPad and iPhone (frozen 2026-12-15, never released)
+
+Scott froze the iPad and iPhone app on 2026-12-15: it stays in the repo and builds, with no new features or fixes. The
+list below is what it has over its last build.
 
 **Both**
 - Messages follow one rule (`design/DESIGN.md` › Messages). One strip at the foot holds one message over one ongoing

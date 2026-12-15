@@ -2,7 +2,9 @@
 
 An app for the M-VAVE FM-1 running [Skiff](https://github.com/illuminus5/skiff), on iPad, iPhone and Android phones. The two work as one instrument. The FM-1 makes the sound, stores the patterns and plays them. The app is a bigger window onto it: it shows all six tracks, edits them, shapes sounds, records samples, and arranges each track's patterns into a song. On a phone the same jobs come one screen at a time.
 
-It's a work in progress. I test it with my own FM-1, an iPad, a Pixel 7 and a Pixel 10 Pro.
+It's a work in progress. I test it with my own FM-1, a Pixel 7 and a Pixel 10 Pro.
+
+**Android is the app I maintain.** The iPad and iPhone app is frozen as of 2026-12-15: the source stays here and still builds, but it gets no new features or fixes. If you use it, open an issue and say so.
 
 ## Screenshots
 
@@ -17,7 +19,7 @@ Lupe for Android 0.3.0, running the demo FM-1:
 <img src="docs/screenshots/android-mix.png" width="49%" alt="Mix: a fader, level meter, mute and solo for each track">
 </p>
 
-The iPad app, built from today's source and running the demo FM-1:
+The iPad app (frozen 2026-12-15), running the demo FM-1:
 
 <p>
 <img src="docs/screenshots/ipad-pads.png" width="49%" alt="iPad Pads, with track 1's step editor and piano roll below">
@@ -56,9 +58,9 @@ python tools/fm1_install.py Skiff-Lupe-2.5.1.fwsc
 
 It takes about two minutes, and the FM-1 restarts on Skiff-Lupe. Back up your music first, in the [Skiff installer](https://illuminus5.github.io/skiff/webapp/installer/) or Skiff's web editor. Skiff's [README](https://github.com/illuminus5/skiff#install) covers the way back to the official firmware.
 
-## Install on iPad or iPhone
+## Install on iPad or iPhone (frozen)
 
-There's no App Store version yet. You build it yourself in Xcode on a Mac, signed with a free Apple ID. Apps signed that way stop opening after 7 days, so build again to renew it. [TESTING.md](TESTING.md) walks through it, from backing up the FM-1 to the first run.
+The iPad and iPhone app isn't maintained any more (2026-12-15). It builds from source as it is, without the Android app's newer features (Delete, Move to phone, New project, Clear steps). There's no App Store version. You build it yourself in Xcode on a Mac, signed with a free Apple ID. Apps signed that way stop opening after 7 days, so build again to renew it. [TESTING.md](TESTING.md) walks through it, from backing up the FM-1 to the first run.
 
 **To try it, start with [TESTING.md](TESTING.md).**
 

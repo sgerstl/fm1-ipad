@@ -2,6 +2,11 @@
 
 Read this before building anything here. These rules came out of a review of the first nine days (2026-11-08). The code got built faster than Scott could test it on the iPad and the FM-1, so these rules are about verification, not speed.
 
+**Android is the maintained app. The iPad and iPhone app (`ios/FM1`) is frozen (Scott, 2026-12-15).** Don't build
+features or fixes for it, and don't pair Android work with iPad work. The shared core (`ios/SloopKit`, `ios/SkiffDraw`)
+stays maintained because Android runs on it. A core change that breaks the `ios/FM1` build is allowed: note it, don't
+fix the app. Unfreezing is Scott's call (if iPad users turn up, or he wants it for himself).
+
 Project notes, decisions and the batch list live in Scott's vault: `~/vaults/Panopticon/Projects/Dev/fm1-ipad/` (`index.md`, `batch-list.md`, `session-log.md`).
 
 ## 1. Every batch item has three states
