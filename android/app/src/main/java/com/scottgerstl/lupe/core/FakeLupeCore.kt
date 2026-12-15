@@ -117,19 +117,32 @@ class FakeLupeCore(
     private val _transfers = kotlinx.coroutines.flow.MutableSharedFlow<TransferEvent>(extraBufferCapacity = 64)
     override val transfers: kotlinx.coroutines.flow.SharedFlow<TransferEvent> = _transfers
 
+    /** The projects area as given (tests, and a look at a state without recording it): read-only, Delete, a playing slot. */
+    fun setProjects(p: ProjectsState) { _projects.value = p }
+
     /** Phone projects without an FM-1: a read gives a small stand-in project, a write steps through its progress, a slot op lands as FakeP5's. */
     private fun fakeTransfer(t: ProjectTransfer) {
         scope.launch {
             kotlinx.coroutines.delay(300)
             when (t.op) {
-                "read" -> _transfers.emit(TransferEvent(t.id, "done", fingerprint = "fake", skiff = lupeJson.parseToJsonElement(
-                    """{"record":"","patterns":[{"id":1,"data":""},{"id":2,"data":""}],"firmware":"2.5.1"}""")))
+                "read" -> {
+                    _projects.update { it.copy(phoneEdited = false) }          // as the core: a read is the phone's baseline
+                    _transfers.emit(TransferEvent(t.id, "done", fingerprint = "fake", skiff = lupeJson.parseToJsonElement(
+                        """{"record":"","patterns":[{"id":1,"data":""},{"id":2,"data":""}],"firmware":"2.5.1"}""")))
+                }
                 "write" -> {
                     for (k in 1..4) { _transfers.emit(TransferEvent(t.id, "progress", progress = k / 4.0)); kotlinx.coroutines.delay(200) }
                     _projects.update { p -> p.copy(name = t.name.orEmpty().uppercase().take(12), changed = false, slots = p.slots.map { it.copy(current = false) }, phoneEdited = false) }
                     _transfers.emit(TransferEvent(t.id, "done", fingerprint = "fake"))
                 }
                 "loadSlot" -> { _projects.update { FakeP5.projects(it, ProjectLoad(t.slot ?: 0, confirmed = true)) }; _transfers.emit(TransferEvent(t.id, "done")) }
+                // a write of a blank project, as the real core: progress, then the music on no slot (Skiff's project_restore_runtime)
+                "new" -> {
+                    for (k in 1..2) { _transfers.emit(TransferEvent(t.id, "progress", progress = k / 2.0)); kotlinx.coroutines.delay(100) }
+                    _projects.update { p -> p.copy(name = "", changed = false, slots = p.slots.map { it.copy(current = false) }, phoneEdited = false) }
+                    _transfers.emit(TransferEvent(t.id, "done"))
+                }
+                "deleteSlot" -> { _projects.update { p -> p.copy(slots = p.slots.map { if (it.slot == t.slot) it.copy(used = false, name = "", current = false) else it }) }; _transfers.emit(TransferEvent(t.id, "done")) }
                 "saveSlot" -> { _projects.update { FakeP5.projects(it, ProjectSaveAs(t.slot ?: 0, t.name ?: it.name, confirmed = true)) }; _transfers.emit(TransferEvent(t.id, "done")) }
                 else -> _transfers.emit(TransferEvent(t.id, "failed", error = "refused"))
             }

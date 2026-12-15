@@ -191,6 +191,13 @@ public final class FakeSkiff: SysExTransport, @unchecked Sendable {
     var userSlots: [(engine: Int, name: String)?] = Array(repeating: nil, count: 32)
     var projectSlots: [String?] = ["SONG ONE", nil, nil, nil]
     var musicSlot: Int? = 0
+    /// The music's own name (project.c proj_name) when it is on no slot: a slot's music goes by the slot's name; a project
+    /// written as the music (BACKUP_PUT of object 0) or a deleted slot's music keeps its own.
+    var musicName = ""
+    /// BACKUP_PUT going in (editor_backup.c ed_bk_write): the object, its length, the bytes so far.
+    private var put: (id: Int, length: Int, data: [UInt8])?
+    /// For tests: the objects committed by BACKUP_PUT, in order.
+    public private(set) var putObjects: [Int] = []
     var projectLoads = 0
     /// PROJ_NAME's "changed since then 0/1" (EDITOR_PROTOCOL.md): set by a test; a load or a save clears it.
     var musicChanged = false
@@ -358,7 +365,7 @@ public final class FakeSkiff: SysExTransport, @unchecked Sendable {
     private func uses(_ p: Int) -> Int { lists.reduce(0) { $0 + $1.filter { $0.p == p + 1 }.count } }
 
     private func projectReply(_ op: UInt8, _ rc: UInt8) -> [UInt8] {
-        [op, rc, UInt8(musicSlot ?? 127), musicChanged ? 1 : 0] + Array((musicSlot.flatMap { projectSlots[$0] } ?? "").utf8) + [0]
+        [op, rc, UInt8(musicSlot ?? 127), musicChanged ? 1 : 0] + Array((musicSlot.flatMap { projectSlots[$0] } ?? musicName).utf8) + [0]
             + projectSlots.flatMap { n -> [UInt8] in [n == nil ? 0 : 1] + Array((n ?? "").utf8) + [0] }
     }
 
@@ -1001,15 +1008,64 @@ public final class FakeSkiff: SysExTransport, @unchecked Sendable {
             let o = sampleObject(Int(a[0]) - 32), off = Int(Pack7.readU35(a[1...])), n = Int(a[6]) | Int(a[7]) << 7
             let chunk = Array(o[min(off, o.count)..<min(off + n, o.count)])
             return [a[0], 0] + Pack7.u35(UInt32(off)) + [UInt8(n & 127), UInt8(n >> 7)] + Pack7.encode(chunk)
+        case 67:
+            return backupPut(a)
         default:
             return nil
+        }
+    }
+
+    /// BACKUP_PUT (editor_backup.c ed_bk_write, ed_bk_commit) for the music (object 0) and the bank's chunks (16...31):
+    /// [0 begin, id, len u35, crc u35], [1 piece, id, off u35, pack7], [2 commit, id], [3 abandon, id] -> op, id, rc.
+    /// Committing object 0 loads it as the music as Skiff's project_restore_runtime does: the transport stopped, the
+    /// music on no slot (proj_cur = PROJ_NO_SLOT), under the record's own name, and changed against its slot's save.
+    private func backupPut(_ a: [UInt8]) -> [UInt8]? {
+        guard a.count >= 2 else { return a.isEmpty ? nil : [a[0], 127, 1] }
+        let op = a[0], id = Int(a[1])
+        func rc(_ r: UInt8) -> [UInt8] { [op, a[1], r] }
+        switch op {
+        case 0:
+            guard a.count == 12, id == 0 || (16..<32).contains(id) else { return rc(1) }
+            setPlaying(false)                                // (ed_flash_stop)
+            put = (id, Int(Pack7.readU35(a[2...])), [])
+            return rc(0)
+        case 1:
+            guard let p = put, p.id == id else { return rc(5) }
+            guard a.count >= 9, Int(Pack7.readU35(a[2...])) == p.data.count else { return rc(1) }
+            let piece = Pack7.decode(Array(a[7...])).prefix(p.length - p.data.count)
+            put?.data += piece
+            return rc(0)
+        case 2:
+            guard let p = put, p.id == id else { return rc(5) }
+            put = nil
+            guard p.data.count == p.length else { return rc(2) }
+            if id == 0 {
+                guard let k = SKF4(p.data) else { return rc(2) }
+                setPlaying(false)
+                musicName = k.name
+                musicSlot = nil
+                musicChanged = true
+            } else {
+                let c = id - 16
+                for r in 0..<4 {
+                    let rec = p.data.count >= (r + 1) * 888 ? Array(p.data[(r * 888)..<((r + 1) * 888)]) : []
+                    bankRecords[4 * c + r] = rec.first.map { $0 != 0 } == true ? rec : nil
+                }
+            }
+            putObjects.append(id)
+            return rc(0)
+        case 3:
+            put = nil
+            return rc(0)
+        default:
+            return rc(1)
         }
     }
 
     // Called with the lock held.
     private func answer(_ cmd: UInt8, _ a: [UInt8]) -> [UInt8]? {
         if (Cmd.smpBegin...Cmd.smpInfo).contains(cmd) { return sampleAnswer(cmd, a) }
-        if cmd == 65 || cmd == 66 { return backupAnswer(cmd, a) }
+        if cmd == 65 || cmd == 66 || cmd == 67 { return backupAnswer(cmd, a) }
         switch (cmd, a.count) {
         case (1, 0): return screenLink ? infoBody + [0x56, 1, UInt8(screenLinkVersion)] : infoBody
         case (90, 0) where screenLink: return screenBytes()
@@ -1176,6 +1232,15 @@ public final class FakeSkiff: SysExTransport, @unchecked Sendable {
             guard projectSlots[Int(a[1])] != nil else { return projectReply(2, 1) }
             projectSlots[Int(a[1])] = String(decoding: a[2...].prefix { $0 != 0 }, as: UTF8.self).uppercased()
             return projectReply(2, 0)
+        case (77, 2) where a[0] == 3 && a[1] < 4 && screenLink && screenLinkVersion >= 8:
+            // DELETE (Skiff-Lupe's screen link v8, project.c project_erase): the slot emptied, the music kept (on no
+            // slot if it was this one's); an empty slot refused
+            let k = Int(a[1])
+            guard projectSlots[k] != nil else { return projectReply(3, 1) }
+            setPlaying(false)
+            if musicSlot == k { musicName = projectSlots[k] ?? ""; musicSlot = nil; musicChanged = true }   // (the music keeps its name)
+            projectSlots[k] = nil
+            return projectReply(3, 0)
         case (78, 2) where a[0] == 1 || a[0] == 2:
             // CLEAR one nothing uses, or EMPTY one (its steps; it stays): stopped only
             let p = Int(a[1])

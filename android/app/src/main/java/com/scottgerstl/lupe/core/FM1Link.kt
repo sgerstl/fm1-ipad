@@ -34,6 +34,8 @@ class FM1Link(context: Context) {
         private set
     @Volatile private var device: MidiDevice? = null
     @Volatile private var deviceInfo: MidiDeviceInfo? = null
+    /** The device asked of Android and not answered yet (set in [consider], cleared in [opened]); its removal abandons the open. */
+    @Volatile private var openingInfo: MidiDeviceInfo? = null
     @Volatile private var input: MidiInputPort? = null
     @Volatile private var output: MidiOutputPort? = null
 
@@ -49,6 +51,9 @@ class FM1Link(context: Context) {
         override fun onDeviceRemoved(info: MidiDeviceInfo) {
             log("removed: ${describe(info)}")
             if (info.id == deviceInfo?.id) lose("unplugged")
+            // unplugged while Android was still opening it (QA 2026-12-15): deviceInfo is set only once it opens, so without this the
+            // state stayed Opening/Open on a gone device and the re-plug was "already open; ignoring"
+            else if (info.id == openingInfo?.id) { openingInfo = null; lose("unplugged while opening") }
         }
     }
 
@@ -69,8 +74,13 @@ class FM1Link(context: Context) {
      */
     fun rescan() {
         handler.post {
-            if (state != State.None) return@post
             val all = midi.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM)
+            // Open, but on a device Android no longer lists (it came back under a new id while the phone slept, QA 2026-12-15): those
+            // ports are dead, so they are closed and the FM-1 that is listed is opened. Open on a listed device stays as it is (Retry
+            // renews the connection over it: the reconnect-after-sleep path of 2026-11-18)
+            val open = deviceInfo
+            if (state == State.Open && open != null && all.none { it.id == open.id }) lose("device ${open.id} no longer listed")
+            if (state != State.None) return@post
             val fm1 = all.firstOrNull { isFM1(it) && nameFor(it).contains("felucca", ignoreCase = true) } ?: all.firstOrNull(::isFM1)
             log(if (fm1 == null) "rescan: no FM-1 listed" else "rescan: found device ${fm1.id}")
             fm1?.let(::consider)
@@ -104,12 +114,16 @@ class FM1Link(context: Context) {
         if (!isFM1(info)) { log("not the FM-1: ${info.id}"); return }
         if (state != State.None) { log("already ${state.name.lowercase()}; ignoring device ${info.id}"); return }
         setState(State.Opening)
+        openingInfo = info
         LupeNative.onOpening()
         log("opening device ${info.id}")
         midi.openDevice(info, { dev -> handler.post { opened(info, dev) } }, handler)
     }
 
     private fun opened(info: MidiDeviceInfo, dev: MidiDevice?) {
+        // removed while Android opened it: the open was abandoned (lose ran); this late answer is closed, not used
+        if (openingInfo?.id != info.id) { log("device ${info.id} opened after it was removed; closing it"); try { dev?.close() } catch (_: Exception) {}; return }
+        openingInfo = null
         if (dev == null) { log("openDevice failed for ${info.id}"); setState(State.None); LupeNative.onLost(); return }
         val inPort = dev.openInputPort(0)
         val outPort = dev.openOutputPort(0)
@@ -155,7 +169,7 @@ class FM1Link(context: Context) {
         try { output?.close() } catch (_: Exception) {}
         try { input?.close() } catch (_: Exception) {}
         try { device?.close() } catch (_: Exception) {}
-        device = null; deviceInfo = null; input = null; output = null
+        device = null; deviceInfo = null; input = null; output = null; openingInfo = null
         if (had) {
             setState(State.None)
             LupeNative.onLost()

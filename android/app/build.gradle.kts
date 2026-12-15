@@ -48,7 +48,9 @@ val demoFixtures by tasks.registering(Copy::class) {
     from(rootProject.file("../ios/SloopKit/Sources/SloopKit/Resources")) { include("*.json") }
     into(layout.buildDirectory.dir("demoAssets/demo"))
 }
-tasks.matching { it.name == "mergeDebugAssets" || it.name == "generateDebugAssets" }.configureEach { dependsOn(demoFixtures) }
+// lint reads the debug assets too (generateDebugLintReportModel, lintAnalyzeDebug…): it must wait for them
+tasks.matching { it.name == "mergeDebugAssets" || it.name == "generateDebugAssets" || (it.name.contains("Lint", ignoreCase = true) && it.name.contains("Debug")) }
+    .configureEach { dependsOn(demoFixtures) }
 
 // The native code's build: debug unless `-PnativeConfig=release` (the public APK: Swift in release mode, stripped).
 val nativeConfig = (findProperty("nativeConfig") as String?) ?: "debug"

@@ -83,6 +83,8 @@ public struct SkiffInfo: Equatable, Sendable {
     /// The seventh (`56 01 07`, FREE TAKE levels 2 and 3): TAKE (94) reports and drives the FM-1's FREE TAKE picker
     /// (pushed with WATCH bit 5, SCREEN's flags bit 3 while it's open) and starts a take; UNDO (95) is the panel's undo.
     public var hasTakeLink: Bool { (tags[0x56]?.first ?? 0) >= 7 }
+    /// The eighth (`56 01 08`): PROJ_NAME op 3 DELETE empties a project slot from the editor (`projectDelete`).
+    public var hasProjectDelete: Bool { (tags[0x56]?.first ?? 0) >= 8 }
 
     public var deviceInfo: DeviceInfo {
         DeviceInfo(version: version, engines: engines, paramCount: paramCount, globalCount: globalCount, stepCount: stepCount,

@@ -127,6 +127,10 @@ data class ProjectsState(
     val busy: Boolean = false,
     /** Changed since a phone project was last read or written (ProjectTransfer.kt); null: none was since the app started, so unknown. */
     val phoneEdited: Boolean? = null,
+    /** The FM-1 empties a slot for Lupe (transfer "deleteSlot": Skiff-Lupe's screen link v8). False: only on the FM-1, under SAVE › PROJECT. */
+    val canDelete: Boolean = false,
+    /** Lupe is read-only (the link's switch): every write is refused, so a job is refused before it stops the FM-1 or keeps a safety copy. */
+    val readOnly: Boolean = false,
 )
 
 /** Defaults for a core that doesn't publish P5 yet (the fake until P2 fills it). */

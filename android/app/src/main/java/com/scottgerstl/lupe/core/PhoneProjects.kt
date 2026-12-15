@@ -72,6 +72,7 @@ fun transferWords(e: TransferEvent, what: String): String = when (e.error) {
     "readOnly" -> "Couldn't $what: Lupe is read-only, so nothing was sent to the FM-1. Turn on Allow writes to change it."
     "busy" -> "Couldn't $what: a project load or save is still going. Wait for it to finish."
     "empty" -> "Couldn't $what: that slot is empty. Pick a slot with a project in it."
+    "unsupported" -> "Couldn't $what: this FM-1's firmware can't do it for Lupe. Delete it on the FM-1, under SAVE › PROJECT."
     "noAnswer" -> "Couldn't $what: the FM-1 didn't answer. Check the cable, then try again."
     else -> "Couldn't $what: the FM-1 refused it. Try again; if it keeps refusing, unplug it and plug it in again."
 }
