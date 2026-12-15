@@ -152,6 +152,12 @@ extension PhoneCore {
             ProjectsArea.Slot(slot: k, used: p?.slots[safe: k]?.used ?? false, name: p?.slots[safe: k]?.name ?? "", current: p?.musicSlot == k)
         }
         return ProjectsArea(slots: slots, name: p?.name ?? "", changed: p?.changed ?? false, busy: projectBusy, phoneEdited: phoneEdited,
-                            canDelete: session.canDeleteSkiffProject)
+                            canDelete: session.canDeleteSkiffProject, readOnly: !canWrite())
+    }
+
+    /// The projects area with no FM-1: no slots (the sheet says "Plug in the FM-1…"), nothing to delete, nothing busy. Published on
+    /// disconnect so the screen doesn't keep the last FM-1's slots and Delete (QA 2026-12-15).
+    public func disconnectedProjectsArea() -> ProjectsArea {
+        ProjectsArea(slots: [], name: "", changed: false, busy: false, phoneEdited: phoneEdited, canDelete: false, readOnly: !canWrite())
     }
 }

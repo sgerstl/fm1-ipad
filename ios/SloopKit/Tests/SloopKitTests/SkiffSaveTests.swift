@@ -71,4 +71,21 @@ import Testing
         #expect(await s.deleteSkiffProject(slot: 2) == 1)                                 // empty: refused
         run.cancel()
     }
+
+    /// A project written as the music (BACKUP_PUT of object 0) is on no slot, as Skiff's project_restore_runtime leaves it
+    /// (proj_cur = PROJ_NO_SLOT), under its own name: the slot it replaced isn't "current and unchanged" (QA 2026-12-15).
+    @Test func aWrittenProjectIsOnNoSlot() async throws {
+        let (s, fake, run) = try await connect(link: 8)
+        await s.refreshSkiffProjects()
+        #expect(s.skiffProjects?.musicSlot == 0)
+        try await s.writeSkiffProject(.blank(for: .v2_2), name: "")
+        #expect(fake.putObjects.last == 0)
+        #expect(s.skiffProjects?.musicSlot == nil && s.skiffProjects?.name == "" && s.skiffProjects?.slots[0].used == true)
+        try await s.writeSkiffProject(.blank(for: .v2_2), name: "night drive")
+        #expect(s.skiffProjects?.musicSlot == nil && s.skiffProjects?.name == "NIGHT DRIVE")
+        // a load puts it back on a slot
+        #expect(await s.loadSkiffProject(slot: 0))
+        #expect(s.skiffProjects?.musicSlot == 0 && s.skiffProjects?.name == "SONG ONE")
+        run.cancel()
+    }
 }

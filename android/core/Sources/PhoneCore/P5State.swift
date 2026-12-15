@@ -130,6 +130,9 @@ public struct ProjectsArea: Codable, Equatable, Sendable {
     public var phoneEdited: Bool? = nil
     /// The FM-1 empties a slot for the app ("deleteSlot": Skiff-Lupe's screen link v8); false: only on the FM-1 itself.
     public var canDelete: Bool = false
+    /// Lupe is read-only (the link's switch): every write is refused, so a screen can refuse a job up front instead of
+    /// stopping the FM-1 and keeping a safety copy first (QA 2026-12-15).
+    public var readOnly: Bool = false
 }
 
 // MARK: intents

@@ -182,7 +182,8 @@ public final class PhoneCore {
             AreaWatch(name: "mix", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.mixArea()) : nil }, publish: publish),
             AreaWatch(name: "meters", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.metersArea()) : nil }, publish: publish),
             AreaWatch(name: "sounds", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.soundsArea()) : nil }, publish: publish),
-            AreaWatch(name: "projects", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.projectsArea()) : nil }, publish: publish),
+            // unplugged: an empty area (no slots), not nothing, or the screen keeps the last FM-1's slots and Delete (QA 2026-12-15)
+            AreaWatch(name: "projects", build: { [unowned self] in AreaJSON.encode(self.session.isConnected ? self.projectsArea() : self.disconnectedProjectsArea()) }, publish: publish),
             // P6: once the FM-1 has been read
             AreaWatch(name: "timeline", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.timelineArea()) : nil }, publish: publish),
             AreaWatch(name: "automation", build: { [unowned self] in self.session.isConnected ? AreaJSON.encode(self.automationArea()) : nil }, publish: publish),
