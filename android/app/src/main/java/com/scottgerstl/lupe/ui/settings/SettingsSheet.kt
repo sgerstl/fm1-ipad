@@ -119,6 +119,13 @@ fun SettingsSheet(link: LinkState, fake: Boolean = false) {
         Section("Following")
         SwitchRow("Pause following after a touch", "The sound page you touched holds for 3 s before it follows the FM-1 again", phone.pauseFollowing) { phone.choosePauseFollowing(it) }
         SwitchRow("Pin the sound page", "The sound page and the sheets stop following the FM-1 while this is on", phone.pinBottom) { phone.choosePinBottom(it) }
+
+        // (2026-12-15) once a day, GitHub's public release list; Lupe sends nothing of its own (UpdateCheck)
+        Section("Updates")
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val updates = androidx.compose.runtime.remember { com.scottgerstl.lupe.core.UpdateCheck(ctx.getSharedPreferences("lupe_settings", android.content.Context.MODE_PRIVATE)) }
+        var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(updates.enabled) }
+        SwitchRow("Check for updates", "Once a day, Lupe looks at its public release list on GitHub and says here when a newer version is out. It sends nothing about you or the FM-1", checking) { checking = it; updates.setEnabled(it) }
       }
     }
 }

@@ -30,6 +30,7 @@ import com.scottgerstl.lupe.ui.slide.MagnifierHost
 import com.scottgerstl.lupe.ui.slide.MagnifierState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -92,6 +93,18 @@ fun LupeShell(core: LupeCore) {
             padDrag.drag = PadDrag(2, 1, false, 7, Tok.track[1], androidx.compose.ui.geometry.Size(240f, 120f), androidx.compose.ui.geometry.Offset(120f, 60f),
                 androidx.compose.ui.geometry.Offset(i.getFloatExtra("x", 1000f), i.getFloatExtra("y", 540f)), "B")
         }
+    }
+    // a newer Lupe for Android (2026-12-15): at most once a day, said in the strip once nothing else is showing
+    LaunchedEffect(Unit) {
+        val check = com.scottgerstl.lupe.core.UpdateCheck(ctx.getSharedPreferences("lupe_settings", android.content.Context.MODE_PRIVATE))
+        messages.onUpdateHandled = { check.handled(it) }
+        // a debug build can pretend to be an older version, to see the notice: adb shell am start -n com.scottgerstl.lupe/.MainActivity --es updateAs 0.3.0
+        val debuggable = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val pretend = if (debuggable) (ctx as? android.app.Activity)?.intent?.getStringExtra("updateAs") else null
+        val installed = pretend ?: runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: return@LaunchedEffect
+        val r = (if (pretend != null) com.scottgerstl.lupe.core.UpdateCheck(null).run(installed, force = true) else check.run(installed)) ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { messages.current }.first { it == null }
+        messages.post(MessageKind.Update, "Lupe ${r.version} is out. Get it from GitHub, then open the file to update.", fix = r.version, link = r.url)
     }
     val sheetOpen = sheets.open != null
     Box(Modifier.fillMaxSize().background(Tok.page)) {

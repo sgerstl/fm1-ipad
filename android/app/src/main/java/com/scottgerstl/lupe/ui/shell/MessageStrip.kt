@@ -68,13 +68,14 @@ import kotlinx.coroutines.delay
 /** How long a confirmation stays. Nothing else leaves on a timer (Scott, 2026-11-17, messages rule). */
 const val CONFIRMATION_MS = 4000L
 
-enum class MessageKind { Refusal, Undo, Confirmation }
+/** [Update]: a newer Lupe for Android is out (2026-12-15). Neutral, no timer: it stays until ✕ or Get it, like a refusal. */
+enum class MessageKind { Refusal, Undo, Confirmation, Update }
 
 /**
  * One message. [id] grows with each, so the same words twice still replace (and are announced) twice. [undo] is the clear an Undo puts back;
  * [fix] names what fixes a refusal ("patternsFree", "scene:3"), so it can leave when that happens rather than wait for ✕.
  */
-data class StripMessage(val id: Long, val kind: MessageKind, val text: String, val undo: ClearedPad? = null, val fix: String? = null) {
+data class StripMessage(val id: Long, val kind: MessageKind, val text: String, val undo: ClearedPad? = null, val fix: String? = null, val link: String? = null) {
     /** The first sentence: what happened. */
     val line: String get() = split().first
     /** The rest, on a second line: what to do. */
@@ -102,14 +103,22 @@ class MessageModel(noticeSeen: Int = -1, undoSeen: ClearedPad? = null) {
     /** The clear last offered, so the same list republished doesn't offer it again. */
     private var undoSeen = undoSeen
 
-    fun post(kind: MessageKind, text: String, undo: ClearedPad? = null, fix: String? = null) {
-        current = StripMessage(++next, kind, text, undo, fix)
+    fun post(kind: MessageKind, text: String, undo: ClearedPad? = null, fix: String? = null, link: String? = null) {
+        current = StripMessage(++next, kind, text, undo, fix, link)
     }
+
+    /** The update notice was dismissed or opened: its version ([StripMessage.fix]) isn't offered again (UpdateCheck.handled). */
+    var onUpdateHandled: ((String) -> Unit)? = null
 
     fun refuse(text: String, fix: String? = null) = post(MessageKind.Refusal, text, fix = fix)
 
     /** ✕, the Undo done, or a confirmation's time up: only that message goes (a newer one that replaced it stays). */
-    fun dismiss(id: Long) { if (current?.id == id) current = null }
+    fun dismiss(id: Long) {
+        val c = current ?: return
+        if (c.id != id) return
+        if (c.kind == MessageKind.Update) c.fix?.let { onUpdateHandled?.invoke(it) }
+        current = null
+    }
 
     /** What a refusal was about is fixed: it leaves without ✕. */
     fun fixed(test: (String) -> Boolean) { val c = current; if (c?.kind == MessageKind.Refusal && c.fix != null && test(c.fix)) current = null }
@@ -201,6 +210,10 @@ fun MessageStrip(core: LupeCore, model: MessageModel, modifier: Modifier = Modif
                     if (x.opensPatterns) {
                         Key({ model.dismiss(x.id); sheets.showPatterns() }, "Patterns", width = 88.dp, height = 32.dp, minTarget = 44.dp) { fg -> KeyLabel("Patterns", fg) }
                     }
+                    if (x.kind == MessageKind.Update && x.link != null) {
+                        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                        Key({ runCatching { uri.openUri(x.link) }; model.dismiss(x.id) }, "Get it: opens the release page", width = 80.dp, height = 32.dp, minTarget = 44.dp) { fg -> KeyLabel("Get it", fg) }
+                    }
                     if (x.offersStop) {
                         Key({ model.dismiss(x.id); core.send(com.scottgerstl.lupe.core.Intent.Stop) }, "Stop the song", width = 72.dp, height = 32.dp, minTarget = 44.dp) { fg -> KeyLabel("Stop", fg) }
                     }
@@ -243,6 +256,12 @@ private fun MessageIcon(kind: MessageKind, color: Color) = Canvas(Modifier.size(
         }
         MessageKind.Confirmation -> {
             drawPath(Path().apply { moveTo(2.5f * u, 8.5f * u); lineTo(6.5f * u, 12.5f * u); lineTo(13.5f * u, 3.5f * u) }, color, style = stroke)
+        }
+        MessageKind.Update -> {
+            // an arrow down into a tray: a download
+            drawLine(color, Offset(8f * u, 2.5f * u), Offset(8f * u, 10f * u), w, StrokeCap.Round)
+            drawPath(Path().apply { moveTo(4.5f * u, 6.5f * u); lineTo(8f * u, 10f * u); lineTo(11.5f * u, 6.5f * u) }, color, style = stroke)
+            drawPath(Path().apply { moveTo(2.5f * u, 10.5f * u); lineTo(2.5f * u, 13.5f * u); lineTo(13.5f * u, 13.5f * u); lineTo(13.5f * u, 10.5f * u) }, color, style = stroke)
         }
     }
 }
