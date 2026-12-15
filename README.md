@@ -39,21 +39,21 @@ Lupe began on [SLOOP](https://github.com/isod89/sloop-fm1) and spoke both firmwa
 
 ## Install on Android
 
-1. On the phone, open [Lupe for Android 0.3.0](https://github.com/sgerstl/fm1-ipad/releases/tag/lupe-android-0.3.0) and download `Lupe-0.3.0-android.apk`. Newer builds are listed under [Releases](https://github.com/sgerstl/fm1-ipad/releases) as "Lupe for Android".
+1. On the phone, open [Lupe for Android 0.4.0](https://github.com/sgerstl/fm1-ipad/releases/tag/lupe-android-0.4.0) and download `Lupe-0.4.0-android.apk`. Newer builds are listed under [Releases](https://github.com/sgerstl/fm1-ipad/releases) as "Lupe for Android".
 2. Open the file. Android asks you to allow installs from that source (your browser or the Files app). Allow it, go back, and install.
 3. Plug in the FM-1 and switch it on. If Android asks whether Lupe may use the FM-1, allow it.
 
 No FM-1 to hand? The first screen offers a demo FM-1 so you can look around.
 
-When the FM-1 runs stock Skiff or M-VAVE's firmware, Lupe offers to install Skiff-Lupe 2.5.1 over the same cable. It backs up the FM-1 first, downloads the file from this repo's releases and checks its fingerprint before writing. On Skiff 2.6 that's a step back to 2.5.1, and the offer says so: CAST goes, your projects stay. Tested on a Pixel 7 with a real FM-1, including finishing an install that was cut off. If you'd rather use a computer, Skiff's own installer works with Python 3:
+When the FM-1 runs stock Skiff or M-VAVE's firmware, Lupe offers to install Skiff-Lupe 2.5.1 over the same cable. It backs up the FM-1 first, downloads the file from this repo's releases and checks its fingerprint before writing. On Skiff 2.6 to 2.8 that's a step back to 2.5.1, and the offer says what goes (CAST, and from 2.7 the Screen tab and SYNC OUT); your projects stay. Tested on a Pixel 7 with a real FM-1, including finishing an install that was cut off. If you'd rather use a computer, Skiff's own installer works with Python 3:
 
-1. Download `Skiff-Lupe-2.5.1.fwsc` from the [`lupe-firmware-2` release](https://github.com/sgerstl/fm1-ipad/releases/tag/lupe-firmware-2).
+1. Download `Skiff-Lupe-2.5.1-v8.fwsc` from the [`lupe-firmware-4` release](https://github.com/sgerstl/fm1-ipad/releases/tag/lupe-firmware-4).
 2. Get Skiff's `tools/` folder by downloading or cloning [illuminus5/skiff](https://github.com/illuminus5/skiff).
 3. Plug the FM-1 into the computer and run:
 
 ```bash
 pip install mido python-rtmidi
-python tools/fm1_install.py Skiff-Lupe-2.5.1.fwsc
+python tools/fm1_install.py Skiff-Lupe-2.5.1-v8.fwsc
 ```
 
 It takes about two minutes, and the FM-1 restarts on Skiff-Lupe. Back up your music first, in the [Skiff installer](https://illuminus5.github.io/skiff/webapp/installer/) or Skiff's web editor. Skiff's [README](https://github.com/illuminus5/skiff#install) covers the way back to the official firmware.

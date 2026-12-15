@@ -27,6 +27,18 @@ list below is what it has over its last build.
 - Undo shows after Clear all steps.
 - VoiceOver hears when the FM-1 disconnects and comes back.
 
+## Android 0.4.0 (2026-12-15)
+
+- Works with Skiff 2.7, 2.7.1, 2.7.2 and 2.8. Lupe refused them before, calling them other firmware.
+- Projects: New starts a blank project without touching any slot. Clear unused frees the pattern numbers nothing uses.
+- Projects, on Skiff-Lupe 2.5.1 v8: a slot's menu has Delete and Move to this phone (copied, then emptied). On older
+  firmware, Delete says how to do it on the FM-1.
+- Edit: the steps menu ends with Clear steps; Undo brings the notes back.
+- The firmware Lupe installs is Skiff-Lupe 2.5.1 v8 (`lupe-firmware-4`). An FM-1 on the November build is offered it.
+- Fixes: a Copy, Move or New finishes when the phone locks; after New the music reads as new, not as the old slot;
+  read-only refuses before anything stops; unplugging while connecting no longer blocks the next plug-in; Projects
+  clears when the FM-1 is unplugged.
+
 ## Android 0.3.0 (2026-11-18)
 
 The hybrid redesign: Lupe's tokens with M3 Expressive mechanisms (`design/hybrid-ui/`).

@@ -80,8 +80,8 @@ public struct FirmwareArea: Codable, Equatable, Sendable {
 
 extension PhoneCore {
     /// The firmware the phone installs: Skiff 2.5.1 with Lupe's screen link, the one the phone's pages are checked
-    /// against (PageParityTests).
-    public static let phoneFirmware = LupeFirmware.skiff251
+    /// against (PageParityTests). From 0.4.0 (2026-12-15) the v8 build, which lets Lupe delete project slots.
+    public static let phoneFirmware = LupeFirmware.skiff251v8
 
     public func firmwareArea() -> FirmwareArea {
         var a = FirmwareArea(running: fwRunning, identity: fwIdentity, offer: fwOffer == fwDismissed ? nil : fwOffer, state: fwState,
@@ -152,6 +152,10 @@ extension PhoneCore {
                                "This FM-1 runs Skiff \(shortVersion). Lupe works with it, but Skiff-Lupe, a custom build of Skiff, turns on all of Lupe's features. The most important is the screen link, which keeps the FM-1 and Lupe fully linked in what they show and in their controls. Press a button or turn a knob on either one, and the other follows.\n\nSkiff-Lupe is built on Skiff 2.5.1, so installing it goes back from \(shortVersion), and \(lostWords). Your projects stay, and Lupe backs them up first. It takes about a minute.")
                         : make("install", "stockSkiff", version, target, "Skiff-Lupe for this FM-1",
                                "This FM-1 runs \(version). \(target.title) is the same Skiff with Lupe's screen link: press a button on the FM-1 and the phone shows that page, and the other way round. \(keeps)")
+                } else if !newer, s.skiffFirmware == .v2_5_1, s.screenCurrent, (s.screenLinkVersion ?? 0) < 8 {
+                    // (0.4.0) the November Skiff-Lupe 2.5.1: the same Skiff, without the slot delete
+                    offer = make("update", "olderLupe", version, target, "An update for this FM-1",
+                                 "This FM-1 runs Skiff-Lupe 2.5.1 from November. \(target.title) is the same Skiff, and lets Lupe delete project slots on the FM-1 (Delete, and Move to this phone). \(keeps)")
                 } else if !newer, !(s.skiffFirmware == .v2_5_1 && s.screenCurrent) {
                     offer = make("update", "olderLupe", version, target, "An update for this FM-1",
                                  "This FM-1 runs an earlier Skiff-Lupe (\(version)). \(target.title) is the one this app is made for: its pages match the phone's. \(keeps)")
@@ -177,7 +181,7 @@ extension PhoneCore {
                 if id.isLoader {
                     running = "update mode"
                     let official = id.text == FirmwareInstaller.officialLoader
-                    if FirmwareInstaller.isResumable(loader: id), let f = LupeFirmware.matching(identity: id.text) ?? Optional(target), !f.isStock {
+                    if FirmwareInstaller.isResumable(loader: id), let f = LupeFirmware.matching(identity: id.text).map({ $0.product == target.product ? target : $0 }) ?? Optional(target), !f.isStock {   // (same identity: finish with the phone's own build, 0.4.0)
                         offer = make("finish", "loader", id.text, f, "Finish the firmware install",
                                      "The FM-1 is waiting in update mode (\(id.text)): an install was cut off. Nothing is lost. Lupe can finish it now with \(f.title).")
                     } else {

@@ -11,8 +11,8 @@ import Testing
 // every test ends within 3 minutes, so a stuck test fails instead of stalling the run (2026-11-18)
 @Suite(.serialized, .timeLimit(.minutes(3))) @MainActor struct FirmwareFlowTests {
     final class Box { var areas: [FirmwareArea] = []; var notices: [NoticeArea] = []; var log: [String] = []; var holds: [Bool] = [] }
-    static let skiff251 = try! LupeFirmware.skiff251.load()
-    static let releases = LupeFirmware.skiff251.localCopy!.deletingLastPathComponent()
+    static let skiff251 = try! PhoneCore.phoneFirmware.load()
+    static let releases = PhoneCore.phoneFirmware.localCopy!.deletingLastPathComponent()
 
     func core(_ dev: FakeFM1, _ box: Box, storage: URL, hasRelease: Bool = false) -> PhoneCore {
         // (patient delays, as FirmwareInstallTests' own: a busy Mac must not read as the loader gone)
@@ -54,37 +54,37 @@ import Testing
         // the offer: it runs stock V16, Lupe can install Skiff-Lupe 2.5.1
         try await wait("offered") { c.firmwareArea().offer?.kind == "install" }
         var a = c.firmwareArea()
-        #expect(a.offer?.firmware == "Skiff-Lupe-2.5.1" && a.identity == "FM-1_016" && a.running == "M-VAVE's own firmware, V16" && a.state == "idle")
+        #expect(a.offer?.firmware == "Skiff-Lupe-2.5.1-v8" && a.identity == "FM-1_016" && a.running == "M-VAVE's own firmware, V16" && a.state == "idle")
         #expect(a.offer?.from == "mvave" && a.offer?.key == "mvave|FM-1_016")
         // not confirmed: nothing starts. A low battery off the charger: refused with the reason
-        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1"}"#)
+        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1-v8"}"#)
         #expect(c.firmwareArea().state == "idle" && box.log.contains { $0.contains("must confirm") })
-        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1","confirmed":true,"battery":20,"charging":false}"#)
+        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1-v8","confirmed":true,"battery":20,"charging":false}"#)
         #expect(c.firmwareArea().state == "idle" && box.notices.last?.text.hasPrefix("Charge the phone first") == true)
         c.handle(json: #"{"intent":"firmwareInstall","which":"FM-1_015","confirmed":true}"#)
         #expect(c.firmwareArea().state == "idle" && box.notices.last?.text.hasPrefix("Stock V15 can't be installed from the phone") == true)
         // confirmed: the file isn't here yet, so the app is asked to fetch it
-        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1","confirmed":true,"battery":80,"charging":false}"#)
+        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1-v8","confirmed":true,"battery":80,"charging":false}"#)
         a = c.firmwareArea()
-        #expect(a.state == "downloading" && a.download?.sha256 == LupeFirmware.skiff251.sha256 && a.download?.size == 610_429)
-        #expect(a.download?.url.hasPrefix("https://github.com/") == true && a.download?.fileName == "Skiff-Lupe-2.5.1.fwsc" && a.offer == nil)
+        #expect(a.state == "downloading" && a.download?.sha256 == PhoneCore.phoneFirmware.sha256 && a.download?.size == 610_429)
+        #expect(a.download?.url.hasPrefix("https://github.com/") == true && a.download?.fileName == "Skiff-Lupe-2.5.1-v8.fwsc" && a.offer == nil)
         #expect(dev.received.allSatisfy { $0.frame.count < 16 }, "only the identity question has gone to the FM-1 so far")
         // the wrong file handed in: thrown away, nothing sent
         let wrong = dir.appendingPathComponent("wrong.fwsc")
         try Data(contentsOf: LupeFirmware.skiff.localCopy!).write(to: wrong)
-        c.handle(json: #"{"intent":"firmwareFile","which":"Skiff-Lupe-2.5.1","path":"\#(wrong.path)"}"#)
+        c.handle(json: #"{"intent":"firmwareFile","which":"Skiff-Lupe-2.5.1-v8","path":"\#(wrong.path)"}"#)
         #expect(c.firmwareArea().state == "failed" && c.firmwareArea().message.contains("isn't the one Lupe was tested with"))
         #expect(box.holds.isEmpty && dev.stats.check == 0 && dev.stats.write == 0)
         c.handle(json: #"{"intent":"firmwareClose"}"#)
         #expect(c.firmwareArea().state == "idle")
         // again, with the right file: both steps, and the FM-1 comes back as Skiff-Lupe 2.5.1
-        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1","confirmed":true}"#)
+        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1-v8","confirmed":true}"#)
         c.handle(json: #"{"intent":"firmwareDownloadProgress","progress":0.5}"#)
         #expect(c.firmwareArea().state == "downloading" && c.firmwareArea().progress > 0)
         let right = dir.appendingPathComponent("right.fwsc")
-        try Data(contentsOf: LupeFirmware.skiff251.localCopy!).write(to: right)
+        try Data(contentsOf: PhoneCore.phoneFirmware.localCopy!).write(to: right)
         box.areas.removeAll()
-        c.handle(json: #"{"intent":"firmwareFile","which":"Skiff-Lupe-2.5.1","path":"\#(right.path)"}"#)
+        c.handle(json: #"{"intent":"firmwareFile","which":"Skiff-Lupe-2.5.1-v8","path":"\#(right.path)"}"#)
         try await wait("installed", 90) { ["done", "failed"].contains(c.firmwareArea().state) }
         a = c.firmwareArea()
         #expect(a.state == "done" && a.progress == 1 && a.message.contains("FM-1_725"), "\(a.message)")
@@ -96,7 +96,7 @@ import Testing
         #expect(zip(p, p.dropFirst()).allSatisfy { $0 <= $1 }, "progress went back")
         #expect(box.holds == [true, false])
         // the file is kept: the next install needs no download
-        #expect(c.firmwareStore().isReady(.skiff251) && !FileManager.default.fileExists(atPath: right.path))
+        #expect(c.firmwareStore().isReady(PhoneCore.phoneFirmware) && !FileManager.default.fileExists(atPath: right.path))
     }
 
     @Test func anInstallCutOffIsOfferedToFinish() async throws {
@@ -106,14 +106,14 @@ import Testing
         defer { c.stop() }
         try await wait("offered") { c.firmwareArea().offer?.kind == "finish" }
         let a = c.firmwareArea()
-        #expect(a.offer?.firmware == "Skiff-Lupe-2.5.1" && a.running == "update mode" && a.identity == "ota-FM-1_725")
+        #expect(a.offer?.firmware == "Skiff-Lupe-2.5.1-v8" && a.running == "update mode" && a.identity == "ota-FM-1_725")
         // "not now" hides it; it isn't offered again while the same FM-1 waits
         c.handle(json: #"{"intent":"firmwareCancelOffer"}"#)
         #expect(c.firmwareArea().offer == nil)
         try await Task.sleep(for: .milliseconds(400))
         #expect(c.firmwareArea().offer == nil)
         // the file is with the build here: no download, straight to the write
-        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1","confirmed":true}"#)
+        c.handle(json: #"{"intent":"firmwareInstall","which":"Skiff-Lupe-2.5.1-v8","confirmed":true}"#)
         #expect(c.firmwareArea().state != "downloading")
         try await wait("finished", 90) { ["done", "failed"].contains(c.firmwareArea().state) }
         #expect(c.firmwareArea().state == "done" && dev.identity == "FM-1_725", "\(c.firmwareArea().message)")
@@ -170,7 +170,7 @@ import Testing
         // the demo FM-1 runs Skiff 2.2 without Lupe's screen link: Skiff-Lupe 2.5.1 is offered (the iPhone's "stockSkiff")
         try await wait("Skiff-Lupe offered") { c.firmwareArea().offer?.kind == "install" }
         #expect(c.firmwareArea().offer?.from == "stockSkiff")
-        #expect(c.firmwareArea().offer?.firmware == "Skiff-Lupe-2.5.1" && c.firmwareArea().running?.contains("2.2") == true)
+        #expect(c.firmwareArea().offer?.firmware == "Skiff-Lupe-2.5.1-v8" && c.firmwareArea().running?.contains("2.2") == true)
         // playing: refused
         if !fake.playing { c.handle(json: #"{"intent":"play"}"#) }
         try await wait("playing") { c.session.playing }

@@ -14,6 +14,11 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
     /// TAKE from the iPad (TAKE 94) and UNDO (95), INFO `56 01 07`. Rebuilt with B1 2026-11-15, not on a device yet;
     /// its own release.
     case skiff251Take = "Skiff-Lupe-2.5.1-take"
+    /// Skiff-Lupe 2.5.1 with the screen link's v8 (skiff-src branch lupe-skiff-2.5.1-proj-delete, fa66878): the take
+    /// build plus PROJ_NAME op 3 DELETE, so Lupe can empty a project slot (Delete, Move to this phone). INFO `56 01 08`.
+    /// Ran on Scott's FM-1 from 2026-11-24 (backups before and after identical). Released 2026-12-15 on lupe-firmware-4:
+    /// the phone's firmware from Lupe for Android 0.4.0.
+    case skiff251v8 = "Skiff-Lupe-2.5.1-v8"
     /// Skiff 2.2 with Lupe's screen link patch (skiff/README.md).
     case skiff = "Skiff-Lupe-2.2"
     // SLOOP-Lupe 2.8.4 left with SLOOP (decision 43, 2026-11-15): the tag sloop-archive-2026-11-15 has it.
@@ -26,6 +31,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .skiff251: "Skiff-Lupe 2.5.1"
         case .skiff251Take: "Skiff-Lupe 2.5.1 take"
+        case .skiff251v8: "Skiff-Lupe 2.5.1 v8"
         case .skiff: "Skiff-Lupe 2.2"
         case .stock: "Stock V15"
         }
@@ -34,6 +40,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .skiff251: "Skiff 2.5.1 with Lupe's screen link: FX › DELAY and REVERB, the FILTR insert, chord strum, FREE TAKE."
         case .skiff251Take: "Skiff-Lupe 2.5.1 plus FREE TAKE from the iPad: Lupe's own picker, Keep that, and Undo."
+        case .skiff251v8: "Skiff 2.5.1 with Lupe's screen link, and Lupe can delete project slots on the FM-1."
         case .skiff: "Skiff 2.2 with Lupe's screen link: six tracks, songs and Arrange. Skiff v2.2 plus a 73-line patch."
         case .stock: "M-VAVE's own firmware, as the FM-1 shipped. Lupe can't read or show it."
         }
@@ -41,7 +48,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
     /// Whose work it is (the picker says it under the choice).
     public var credit: String {
         switch self {
-        case .skiff, .skiff251, .skiff251Take: "Skiff is by illuminus5, a fork of Felucca by Leo Kuroshita (Hügelton Instruments). Lupe adds only the screen link."
+        case .skiff, .skiff251, .skiff251Take, .skiff251v8: "Skiff is by illuminus5, a fork of Felucca by Leo Kuroshita (Hügelton Instruments). Lupe adds only the screen link."
         case .stock: "M-VAVE's firmware, unchanged."
         }
     }
@@ -49,7 +56,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
     /// The package's identity, as the device reports it once installed (and the loader's, with "ota-").
     public var product: String {
         switch self {
-        case .skiff251, .skiff251Take: "FM-1_725"
+        case .skiff251, .skiff251Take, .skiff251v8: "FM-1_725"
         case .skiff: "FM-1_722"
         case .stock: "FM-1_015"
         }
@@ -58,13 +65,14 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .skiff251: "2cb940c71557049ba3c46f11d35311b1e69e81d1f9348d9e0b906ec82847383b"
         case .skiff251Take: "c44cad2d5242776358ced78ab062c33149ece3eedd7b2e77b41f40fa2f8a7d8f"
+        case .skiff251v8: "fc5ec055d0490c7d77a377b242062989430fa948140b288d2c12b497617c8b01"
         case .skiff: "77d4bdff4b4452b4891b4a4fcbfd918e5b1c623a79c6cb399511fdb05d1c06e6"
         case .stock: "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a"
         }
     }
     public var size: Int {
         switch self {
-        case .skiff251, .skiff251Take: 610_429
+        case .skiff251, .skiff251Take, .skiff251v8: 610_429
         case .skiff: 610_429
         case .stock: 699_956
         }
@@ -74,6 +82,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .skiff251: "github.com/sgerstl/skiff, tag lupe-skiff-2.5.1-screen-link.1 (Skiff v2.5.1 plus the screen link and steady USB audio)"
         case .skiff251Take: "github.com/sgerstl/skiff, branch lupe-skiff-2.5.1-freetake at 6926117 (Skiff v2.5.1 plus the screen link v7 and steady USB audio; not published yet, nor is its release)"
+        case .skiff251v8: "github.com/sgerstl/skiff, tag lupe-skiff-2.5.1-screen-link.8 (Skiff v2.5.1 plus the screen link v8, steady USB audio and the slot DELETE)"
         case .skiff: "github.com/sgerstl/skiff, tag lupe-skiff-2.2-screen-link.6 (Skiff v2.2 plus skiff/0001-screen-link.patch in Lupe's repository)"
         case .stock: "github.com/m-vave/fm1_open, sdk/firmware/FM-1_015.fwsc (Apache-2.0)"
         }
@@ -91,6 +100,7 @@ public enum LupeFirmware: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .skiff251: "lupe-firmware-2"
         case .skiff251Take: "lupe-firmware-3"                 // (not made yet either)
+        case .skiff251v8: "lupe-firmware-4"
         default: Self.releaseTag
         }
     }

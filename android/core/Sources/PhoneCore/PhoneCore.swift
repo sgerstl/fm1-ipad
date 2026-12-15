@@ -61,7 +61,7 @@ public final class PhoneCore {
     var fwState = "idle"
     var fwProgress = 0.0
     var fwMessage = ""
-    var fwTarget = LupeFirmware.skiff251
+    var fwTarget = PhoneCore.phoneFirmware
     var fwOffer: FirmwareArea.Offer?
     var fwDismissed: FirmwareArea.Offer?
     var fwRunning: String?
