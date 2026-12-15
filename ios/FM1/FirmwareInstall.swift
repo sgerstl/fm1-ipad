@@ -544,7 +544,7 @@ struct ForkOfferCard: View {
             case .newerSkiff(let f):
                 // (Scott's wording, 2026-11-16: the benefits first, the step back once; the same text as Android's)
                 Text("This FM-1 runs \(f). Lupe works with it, but Skiff-Lupe, a custom build of Skiff, turns on all of Lupe’s features. The most important is the screen link, which keeps the FM-1 and Lupe fully linked in what they show and in their controls. Press a button or turn a knob on either one, and the other follows.").bodyText(primary: true)
-                Text("Skiff-Lupe is built on Skiff 2.5.1, so installing it goes back from \(f.replacingOccurrences(of: "Skiff ", with: "")), and CAST goes. Your projects stay, and Lupe backs them up first. It takes about a minute.").bodyText()
+                Text(Self.stepBack(f)).bodyText()
             case .sloop(let f):
                 Text("This FM-1 runs \(f). Lupe works with Skiff now: songs, the Timeline and the screen link, which keeps Lupe and the FM-1 on the same page.").bodyText(primary: true)
                 Text(Self.sloopProjects).bodyText()
@@ -929,5 +929,15 @@ private extension Text {
     func bodyText(primary: Bool = false) -> some View {
         font(.system(size: 15)).foregroundStyle(primary ? Theme.text : Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension ForkOfferCard {
+    /// The step back from a newer stock Skiff to Skiff-Lupe 2.5.1, naming what that version loses (2.7 on: more than CAST).
+    static func stepBack(_ f: String) -> String {
+        let short = f.replacingOccurrences(of: "Skiff ", with: "")
+        let lost = SkiffFirmware(version: "FELUCCA v" + short)?.lostGoingBack ?? "what Skiff added since"
+        let verb = SkiffFirmware(version: "FELUCCA v" + short) == .v2_6 ? "goes" : "go"
+        return "Skiff-Lupe is built on Skiff 2.5.1, so installing it goes back from \(short), and \(lost) \(verb). Your projects stay, and Lupe backs them up first. It takes about a minute."
     }
 }

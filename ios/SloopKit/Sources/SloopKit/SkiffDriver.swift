@@ -24,7 +24,7 @@ public struct SkiffInfo: Equatable, Sendable {
     /// Payload bytes after "tag 01", per EDITOR_PROTOCOL.md's INFO row; an unknown tag ends the reading.
     static let tagLength: [UInt8: Int] = [0x55: 1, 0x4D: 2, 0x42: 1, 0x46: 2, 0x53: 1, 0x50: 1, 0x4E: 1, 0x52: 1, 0x4C: 1,
                                           0x54: 4, 0x43: 1, 0x4B: 1, 0x57: 1, 0x49: 4, 0x58: 1,
-                                          0x56: 1]
+                                          0x56: 1, 0x59: 1]   // (59: Skiff 2.6's CAST, before a Skiff-Lupe 56 on 2.6+)
 
     public init?(_ body: [UInt8]) {
         var r = ByteReader(body, cmd: Cmd.info)

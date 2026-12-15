@@ -14,6 +14,14 @@ public enum SkiffFirmware: String, CaseIterable, Sendable {
     /// engines, the project format), so Lupe speaks it as 2.5.1. Stock only: Skiff-Lupe stays on 2.5.1, so installing it
     /// on a 2.6 unit goes back a version (the phones say so).
     case v2_6 = "FELUCCA v2.6"
+    /// Skiff 2.7 (2026-11-17), 2.7.1, 2.7.2 and 2.8 (2026-12-12): the Screen tab (CAST replayed in the browser, PANEL 84
+    /// for its buttons and knobs), SYNC OUT, PROGRAM CHANGE, CPU CLOCK, and from 2.8 TRANSPORT's seventh byte (saved or
+    /// not). Pages, parameter ids, the project format, the pool and the song lists are 2.5.1's (git diff v2.6 v2.8,
+    /// 2026-12-15), so Lupe speaks them as 2.6. Stock only, like 2.6.
+    case v2_7 = "FELUCCA v2.7"
+    case v2_7_1 = "FELUCCA v2.7.1"
+    case v2_7_2 = "FELUCCA v2.7.2"
+    case v2_8 = "FELUCCA v2.8"
 
     public init?(version: String) { self.init(rawValue: version) }
 
@@ -27,14 +35,24 @@ public enum SkiffFirmware: String, CaseIterable, Sendable {
     public var hasFreeTake: Bool { self != .v2_2 }
     public var pageMap: SkiffPageMap { self == .v2_2 ? .identity : .v2_5 }
     /// Newer than the Skiff that Skiff-Lupe is built on (2.5.1): installing Skiff-Lupe goes back a version.
-    public var isNewerThanLupe: Bool { self == .v2_6 }
+    public var isNewerThanLupe: Bool { self != .v2_2 && self != .v2_5_1 }
+    /// What a step back to Skiff-Lupe 2.5.1 takes away, for the install offer ("CAST" on 2.6).
+    public var lostGoingBack: String {
+        switch self {
+        case .v2_2, .v2_5_1: ""
+        case .v2_6: "CAST"
+        default: "CAST, the Screen tab and SYNC OUT"
+        }
+    }
     /// "2.2", "2.5.1", "2.6"
     public var short: String { String(rawValue.dropFirst("FELUCCA v".count)) }
-    /// "Skiff 2.2, 2.5.1 or 2.6": every release Lupe speaks, for messages, so the words follow the list (2026-11-19,
-    /// the iPad still said "2.2 or 2.5.1" after 2.6 was added).
+    /// "Skiff 2.2, 2.5.1 or 2.6 to 2.8": every release Lupe speaks, for messages, so the words follow the list
+    /// (2026-11-19, the iPad still said "2.2 or 2.5.1" after 2.6 was added). The run from 2.6 on is one range.
     public static var spoken: String {
-        let v = allCases.map(\.short)
-        return "Skiff " + (v.count < 2 ? v.joined() : v.dropLast().joined(separator: ", ") + " or " + v.last!)
+        let early = allCases.filter { !$0.isNewerThanLupe }.map(\.short)
+        let late = allCases.filter(\.isNewerThanLupe).map(\.short)
+        let parts = early + (late.isEmpty ? [] : [late.count == 1 ? late[0] : "\(late[0]) to \(late.last!)"])
+        return "Skiff " + (parts.count < 2 ? parts.joined() : parts.dropLast().joined(separator: ", ") + " or " + parts.last!)
     }
 }
 
